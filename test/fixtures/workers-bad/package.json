@@ -1,0 +1,11 @@
+{
+  "name": "workers-bad-fixture",
+  "packageManager": "pnpm@10.21.0",
+  "devDependencies": {
+    "wrangler": "4.15.0"
+  },
+  "scripts": {
+    "start": "wrangler dev"
+  }
+}
+

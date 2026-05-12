@@ -1,0 +1,11 @@
+{
+  "packageManager": "pnpm@10.21.0",
+  "scripts": {
+    "start": "vite",
+    "postinstall": "node setup.js"
+  },
+  "dependencies": {
+    "react": "latest",
+    "vite": "latest"
+  }
+}

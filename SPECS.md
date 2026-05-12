@@ -244,12 +244,16 @@ project:
 
 scan:
   ignores:
-    - node_modules/**
-    - dist/**
-    - build/**
-    - .next/**
-    - .turbo/**
-    - coverage/**
+    - '**/.git/**'
+    - '**/node_modules/**'
+    - '**/dist/**'
+    - '**/build/**'
+    - '**/.next/**'
+    - '**/.turbo/**'
+    - '**/coverage/**'
+    - '**/.wrangler/**'
+    - '**/.cache/**'
+    - '**/.test-tmp/**'
 
 compliance:
   requiredFiles:
@@ -1251,15 +1255,16 @@ O CLI deve listar arquivos uma única vez e compartilhar o índice entre scanner
 Ignorar por padrão:
 
 ```txt
-.git/**
-node_modules/**
-dist/**
-build/**
-.next/**
-.turbo/**
-coverage/**
-.wrangler/**
-.cache/**
+**/.git/**
+**/node_modules/**
+**/dist/**
+**/build/**
+**/.next/**
+**/.turbo/**
+**/coverage/**
+**/.wrangler/**
+**/.cache/**
+**/.test-tmp/**
 ```
 
 ### Índice de arquivos
@@ -1700,4 +1705,3 @@ O `forge-doctor` MVP 1 deve ser considerado pronto para dogfooding quando ele co
 8. O resultado pode ser exibido no dashboard?
 9. O resultado pode virar task para agent?
 10. O scan é seguro para rodar em CI?
-

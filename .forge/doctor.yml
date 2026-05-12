@@ -1,0 +1,42 @@
+version: 1
+
+project:
+  name: auto
+
+scan:
+  maxFileSizeKb: 512
+  ignores:
+    - '**/.git/**'
+    - '**/node_modules/**'
+    - '**/dist/**'
+    - '**/build/**'
+    - '**/.next/**'
+    - '**/.turbo/**'
+    - '**/coverage/**'
+    - '**/.wrangler/**'
+    - '**/.cache/**'
+    - '**/.test-tmp/**'
+    - '**/test/fixtures/**'
+    - '**/tests/fixtures/**'
+
+compliance:
+  requiredFiles:
+    - README.md
+    - .gitignore
+    - .env.example
+  package:
+    requiredScripts:
+      - lint
+      - test
+      - typecheck
+      - build
+    requiredFields:
+      - packageManager
+      - engines.node
+  env:
+    requireExampleForUsedVars: true
+
+thresholds: {}
+
+upload:
+  enabled: false

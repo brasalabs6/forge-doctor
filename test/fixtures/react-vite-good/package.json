@@ -1,0 +1,21 @@
+{
+  "private": true,
+  "packageManager": "pnpm@10.21.0",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "react": "latest",
+    "vite": "latest"
+  },
+  "devDependencies": {
+    "eslint-plugin-react-hooks": "latest",
+    "typescript": "latest"
+  }
+}
