@@ -1,6 +1,6 @@
 # Forge Doctor Implementation Plan
 
-Status: implemented-mvp1-ready-for-0.1.2-release
+Status: implemented-mvp1-published-0.1.2
 Created: 2026-05-12
 Last updated: 2026-05-12
 
