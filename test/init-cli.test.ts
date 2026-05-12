@@ -8,7 +8,7 @@ import { loadConfig } from "../src/config/load-config.js";
 const execFileAsync = promisify(execFile);
 const root = process.cwd();
 const tempRoot = join(root, ".test-tmp", "init-cli");
-const binaryPath = join(root, "dist", "cli.js");
+const binaryPath = join(root, "dist", "bin.js");
 
 async function runDoctor(args: string[], cwd: string = tempRoot): Promise<{ stdout: string; stderr: string }> {
   return execFileAsync(process.execPath, [binaryPath, ...args], {

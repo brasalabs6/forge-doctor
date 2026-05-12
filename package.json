@@ -1,15 +1,24 @@
 {
   "name": "forge-doctor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Forge repository health-check, compliance, and readiness CLI.",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/brasalabs6/forge-doctor.git"
   },
   "bin": {
-    "forge-doctor": "./dist/cli.js"
+    "forge-doctor": "./dist/bin.js"
   },
   "files": [
     "dist",

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const execFileAsync = promisify(execFile);
 const root = process.cwd();
-const binaryPath = join(root, "dist", "cli.js");
+const binaryPath = join(root, "dist", "bin.js");
 const tempRoot = join(root, ".test-tmp", "scan-cli");
 
 async function runDoctor(args: string[]): Promise<{ stdout: string; stderr: string }> {

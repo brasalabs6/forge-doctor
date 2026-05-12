@@ -1,6 +1,3 @@
-#!/usr/bin/env node
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
 import { ConfigAlreadyExistsError, initConfig, InvalidConfigTargetError, type InitProfile } from "./config/init-config.js";
 import type { CliConfigOverrides } from "./config/schema.js";
@@ -232,17 +229,4 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
     }
     throw error;
   }
-}
-
-function isCliEntrypoint(): boolean {
-  const invokedPath = process.argv[1];
-  return invokedPath !== undefined && fileURLToPath(import.meta.url) === resolve(invokedPath);
-}
-
-if (isCliEntrypoint()) {
-  runCli().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : "Unexpected internal error";
-    process.stderr.write(`${message}\n`);
-    process.exitCode = 3;
-  });
 }
