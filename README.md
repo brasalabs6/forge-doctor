@@ -562,6 +562,24 @@ safe, practical readiness checks.
 
 ## Troubleshooting
 
+### `npx forge-doctor scan ...` prints nothing or cannot find the command
+
+Use the explicit published version first:
+
+```sh
+npx --yes forge-doctor@0.1.2 scan . --json
+```
+
+If that still fails, run from outside this package directory with an isolated
+npm cache:
+
+```sh
+npm_config_cache="$(mktemp -d)" npx --yes forge-doctor@0.1.2 scan . --json
+```
+
+Older cached installs may still point at `0.1.0`, which had an entrypoint bug in
+package-manager shim execution.
+
 ### `forge-doctor scan` returns code `1`
 
 A finding met your configured threshold. Run without `--fail-on`, or inspect the

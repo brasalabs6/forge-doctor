@@ -1049,7 +1049,7 @@ Cada categoria começa em 100 e perde pontos pelos findings relacionados.
 Formato padrão:
 
 ```txt
-forge-doctor v0.1.0
+forge-doctor v0.1.2
 
 Repository: noagi/forge-api
 Stack: TypeScript, NestJS, Cloudflare Workers
@@ -1096,7 +1096,7 @@ Exemplo reduzido:
 ```json
 {
   "schemaVersion": "forge.doctor.report.v1",
-  "doctorVersion": "0.1.0",
+  "doctorVersion": "0.1.2",
   "generatedAt": "2026-05-12T12:00:00.000Z",
   "repository": {
     "root": "/repo",
@@ -1658,7 +1658,7 @@ Sequência prática:
 13. Implementar score engine.
 14. Implementar uploader.
 15. Criar fixtures de teste.
-16. Publicar versão `0.1.0`.
+16. Publicar versão `0.1.2`.
 
 ---
 
