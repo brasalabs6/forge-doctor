@@ -1,6 +1,6 @@
 {
   "name": "forge-doctor",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Forge repository health-check, compliance, and readiness CLI.",
   "type": "module",
   "main": "./dist/index.js",

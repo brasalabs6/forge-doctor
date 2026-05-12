@@ -14,16 +14,16 @@ async function writeProjectFile(path: string, contents: string): Promise<void> {
   await writeFile(fullPath, contents);
 }
 
-async function createContext() {
+async function createContext(config = DEFAULT_CONFIG) {
   const index = await createFileIndex({
     root: tempRoot,
-    ignores: DEFAULT_CONFIG.scan.ignores,
-    maxFileSizeKb: DEFAULT_CONFIG.scan.maxFileSizeKb,
+    ignores: config.scan.ignores,
+    maxFileSizeKb: config.scan.maxFileSizeKb,
   });
   const stack = await detectStack({ root: tempRoot, index });
   return {
     root: tempRoot,
-    config: DEFAULT_CONFIG,
+    config,
     index,
     stack,
   };
@@ -68,6 +68,36 @@ describe("environment scanner", () => {
     ]);
   });
 
+  it("does not require examples for built-in Vite environment constants", async () => {
+    await writeProjectFile("package.json", JSON.stringify({ dependencies: { vite: "latest" } }));
+    await writeProjectFile(".env.example", "");
+    await writeProjectFile(
+      "src/main.ts",
+      [
+        "import.meta.env.BASE_URL;",
+        "import.meta.env.DEV;",
+        "import.meta.env.MODE;",
+        "import.meta.env.PROD;",
+        "import.meta.env.SSR;",
+      ].join("\n"),
+    );
+
+    await expect(runEnvScanner(await createContext())).resolves.toEqual([]);
+  });
+
+  it("requires examples for Vite built-in names when they are read from process env", async () => {
+    await writeProjectFile("package.json", JSON.stringify({ dependencies: { vite: "latest" } }));
+    await writeProjectFile(".env.example", "");
+    await writeProjectFile("src/main.ts", ["process.env.DEV;", "process.env[\"MODE\"];"].join("\n"));
+
+    const findings = await runEnvScanner(await createContext());
+
+    expect(findings.map((finding) => [finding.ruleId, finding.evidence])).toEqual([
+      ["env/used-var-missing-from-example", { variable: "DEV", exampleFilesChecked: [".env.example"] }],
+      ["env/used-var-missing-from-example", { variable: "MODE", exampleFilesChecked: [".env.example"] }],
+    ]);
+  });
+
   it("does not report environment references inside string literals", async () => {
     await writeProjectFile("package.json", JSON.stringify({ devDependencies: { typescript: "latest" } }));
     await writeProjectFile(".env.example", "REAL_ENV=\n");
@@ -93,6 +123,68 @@ describe("environment scanner", () => {
 
     expect(findings.map((finding) => [finding.ruleId, finding.evidence])).toEqual([
       ["env/used-var-missing-from-example", { variable: "API_URL", exampleFilesChecked: [".env.example"] }],
+    ]);
+  });
+
+  it("honors config that disables missing env example findings", async () => {
+    await writeProjectFile("package.json", JSON.stringify({ devDependencies: { typescript: "latest" } }));
+    await writeProjectFile(".env.example", "");
+    await writeProjectFile(
+      "src/main.ts",
+      ["process.env.API_TOKEN;", "import.meta.env.VITE_API_SECRET;"].join("\n"),
+    );
+
+    const findings = await runEnvScanner(
+      await createContext({
+        ...DEFAULT_CONFIG,
+        compliance: {
+          ...DEFAULT_CONFIG.compliance,
+          env: {
+            requireExampleForUsedVars: false,
+          },
+        },
+      }),
+    );
+
+    expect(findings.map((finding) => finding.ruleId)).toEqual(["env/client-secret-exposed"]);
+  });
+
+  it("does not read env example files when missing env example findings are disabled", async () => {
+    await writeProjectFile("package.json", JSON.stringify({ devDependencies: { typescript: "latest" } }));
+    await writeProjectFile(".env.example", "API_TOKEN=\n");
+    await writeProjectFile("src/main.ts", "process.env.API_TOKEN;\n");
+
+    const context = await createContext({
+      ...DEFAULT_CONFIG,
+      compliance: {
+        ...DEFAULT_CONFIG.compliance,
+        env: {
+          requireExampleForUsedVars: false,
+        },
+      },
+    });
+    await rm(join(tempRoot, ".env.example"), { force: true });
+
+    await expect(runEnvScanner(context)).resolves.toEqual([]);
+  });
+
+  it("does not treat over-limit env example files as checked documentation", async () => {
+    await writeProjectFile("package.json", JSON.stringify({ devDependencies: { typescript: "latest" } }));
+    await writeProjectFile(".env.example", `${"#".repeat(2048)}\nAPI_TOKEN=\n`);
+    await writeProjectFile("src/main.ts", "process.env.API_TOKEN;\n");
+
+    const findings = await runEnvScanner(
+      await createContext({
+        ...DEFAULT_CONFIG,
+        scan: {
+          ...DEFAULT_CONFIG.scan,
+          maxFileSizeKb: 1,
+        },
+      }),
+    );
+
+    expect(findings.map((finding) => [finding.ruleId, finding.evidence])).toEqual([
+      ["env/used-var-missing-from-example", { variable: "API_TOKEN", exampleFilesChecked: [] }],
     ]);
   });
 

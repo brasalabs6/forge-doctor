@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { text as readStreamText } from "node:stream/consumers";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -28,6 +30,64 @@ async function expectDoctorFailure(args: string[]): Promise<{ code: number; stdo
       stderr: (error as { stderr?: string }).stderr ?? "",
     };
   }
+}
+
+async function readRequestBody(request: IncomingMessage): Promise<string> {
+  return readStreamText(request);
+}
+
+type RecordedUploadRequest = { method?: string; url?: string; authorization?: string; body: string };
+
+async function recordUploadRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+  requests: RecordedUploadRequest[],
+): Promise<void> {
+  const recordedRequest: RecordedUploadRequest = {
+    body: await readRequestBody(request),
+  };
+  if (request.method !== undefined) recordedRequest.method = request.method;
+  if (request.url !== undefined) recordedRequest.url = request.url;
+  if (request.headers.authorization !== undefined) recordedRequest.authorization = request.headers.authorization;
+  requests.push(recordedRequest);
+  response.writeHead(200, { "Content-Type": "application/json" });
+  response.end(JSON.stringify({ scanId: "scan_cli_123" }));
+}
+
+async function createRecordingUploadServer(): Promise<{
+  apiUrl: string;
+  close: () => Promise<void>;
+  requests: RecordedUploadRequest[];
+}> {
+  const requests: RecordedUploadRequest[] = [];
+  const server = createServer((request, response) => {
+    void recordUploadRequest(request, response, requests).catch(() => {
+      response.writeHead(500, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ error: "failed to read request body" }));
+    });
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("Expected upload server to listen on a TCP port");
+  }
+
+  return {
+    apiUrl: `http://127.0.0.1:${String(address.port)}`,
+    requests,
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.close((error) => (error === undefined ? resolve() : reject(error)));
+      }),
+  };
 }
 
 describe("forge-doctor scan CLI", () => {
@@ -82,6 +142,65 @@ describe("forge-doctor scan CLI", () => {
 
     expect(result.stdout).toContain("forge.doctor.report.v1");
     expect(result.stdout).not.toContain("secret-token");
+  });
+
+  it("uploads through the CLI without leaking token or dotenv contents in the payload", async () => {
+    const projectRoot = join(tempRoot, "upload-project");
+    await mkdir(join(projectRoot, "src"), { recursive: true });
+    await mkdir(join(projectRoot, ".forge"), { recursive: true });
+    await writeFile(join(projectRoot, "README.md"), "# Upload Project\n", "utf8");
+    await writeFile(join(projectRoot, ".gitignore"), "node_modules/\n.env\n", "utf8");
+    await writeFile(join(projectRoot, ".env.example"), "API_TOKEN=\n", "utf8");
+    await writeFile(join(projectRoot, ".env"), "API_TOKEN=real-dotenv-secret\n", "utf8");
+    await writeFile(join(projectRoot, ".forge", "doctor.yml"), "version: 1\n", "utf8");
+    await writeFile(
+      join(projectRoot, "package.json"),
+      JSON.stringify({
+        private: true,
+        packageManager: "npm@10.0.0",
+        engines: { node: ">=20.19.0" },
+        scripts: {
+          lint: "eslint .",
+          test: "vitest run",
+          typecheck: "tsc --noEmit",
+          build: "tsc --noEmit",
+        },
+        devDependencies: {
+          typescript: "5.9.3",
+        },
+      }),
+      "utf8",
+    );
+    await writeFile(join(projectRoot, "package-lock.json"), "{}", "utf8");
+    await writeFile(join(projectRoot, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true } }), "utf8");
+    await writeFile(join(projectRoot, "src", "main.ts"), "process.env.API_TOKEN;\n", "utf8");
+
+    const server = await createRecordingUploadServer();
+    try {
+      const result = await runDoctor([
+        "scan",
+        projectRoot,
+        "--json",
+        "--send",
+        "--api-url",
+        server.apiUrl,
+        "--token",
+        "secret-token",
+      ]);
+
+      expect(result.stdout).toContain("forge.doctor.report.v1");
+      expect(server.requests).toHaveLength(1);
+      expect(server.requests[0]).toMatchObject({
+        method: "POST",
+        url: "/v1/doctor/scans",
+        authorization: "Bearer secret-token",
+      });
+      expect(server.requests[0]?.body).toContain("forge.doctor.report.v1");
+      expect(server.requests[0]?.body).not.toContain("secret-token");
+      expect(server.requests[0]?.body).not.toContain("real-dotenv-secret");
+    } finally {
+      await server.close();
+    }
   });
 
   it("warns when deep level maps to MVP quick scan", async () => {

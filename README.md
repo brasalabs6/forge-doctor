@@ -8,7 +8,7 @@ documentation, GitHub Actions setup, and framework-specific gaps.
 It is designed for humans first: run it locally, see what matters, fix the
 highest-impact issues, and optionally emit JSON for CI, dashboards, or Forge.
 
-MVP 1 is implemented and published as `forge-doctor@0.1.1`.
+MVP 1 is implemented and published as `forge-doctor@0.1.2`.
 
 ## Why It Exists
 
@@ -622,7 +622,7 @@ Package smoke:
 
 ```sh
 pnpm pack --pack-destination .test-tmp/pack-smoke
-pnpm dlx "$(pwd)/.test-tmp/pack-smoke/forge-doctor-0.1.1.tgz" version
+pnpm dlx "$(pwd)/.test-tmp/pack-smoke/forge-doctor-0.1.2.tgz" version
 ```
 
 Dogfood:

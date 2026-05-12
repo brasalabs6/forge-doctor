@@ -8,11 +8,14 @@ import type { ScannerContext } from "./context.js";
 const sourceFilePattern = /\.(cjs|mjs|js|jsx|ts|tsx)$/;
 const allowedEnvExamples = new Set([".env.example", ".env.sample", ".env.template"]);
 const committedDotenvFiles = new Set([".env", ".env.local", ".env.production", ".env.development"]);
+const viteBuiltInEnvVariables = new Set(["BASE_URL", "DEV", "MODE", "PROD", "SSR"]);
 
+type EnvUsageSource = "node" | "vite";
 type EnvUsage = {
   variable: string;
   file: string;
   line: number;
+  source: EnvUsageSource;
 };
 
 function isSourceFile(file: IndexedFile): boolean {
@@ -27,10 +30,14 @@ async function readText(root: string, path: string): Promise<string> {
   }
 }
 
-async function readEnvExampleVariables(context: ScannerContext): Promise<Set<string>> {
+function getReadableEnvExampleFiles(context: ScannerContext): string[] {
+  return context.index.envExamples.filter((path) => context.index.byPath.get(path)?.readable === true);
+}
+
+async function readEnvExampleVariables(context: ScannerContext, paths: string[]): Promise<Set<string>> {
   const variables = new Set<string>();
 
-  for (const path of context.index.envExamples) {
+  for (const path of paths) {
     const contents = await readText(context.root, path);
     for (const line of contents.split(/\r?\n/)) {
       const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
@@ -45,10 +52,10 @@ async function readEnvExampleVariables(context: ScannerContext): Promise<Set<str
 
 function extractEnvUsages(file: string, contents: string): EnvUsage[] {
   const usages: EnvUsage[] = [];
-  const patterns = [
-    /process\.env\.([A-Za-z_][A-Za-z0-9_]*)/g,
-    /process\.env\[['"]([A-Za-z_][A-Za-z0-9_]*)['"]\]/g,
-    /import\.meta\.env\.([A-Za-z_][A-Za-z0-9_]*)/g,
+  const patterns: Array<{ pattern: RegExp; source: EnvUsageSource }> = [
+    { pattern: /process\.env\.([A-Za-z_][A-Za-z0-9_]*)/g, source: "node" },
+    { pattern: /process\.env\[['"]([A-Za-z_][A-Za-z0-9_]*)['"]\]/g, source: "node" },
+    { pattern: /import\.meta\.env\.([A-Za-z_][A-Za-z0-9_]*)/g, source: "vite" },
   ];
 
   const lines = contents.split(/\r?\n/);
@@ -60,7 +67,7 @@ function extractEnvUsages(file: string, contents: string): EnvUsage[] {
         stringDelimiter = delimiter;
       },
     });
-    for (const pattern of patterns) {
+    for (const { pattern, source } of patterns) {
       for (const match of searchableLine.matchAll(pattern)) {
         const variable = match[1];
         if (variable !== undefined) {
@@ -68,6 +75,7 @@ function extractEnvUsages(file: string, contents: string): EnvUsage[] {
             variable,
             file,
             line: index + 1,
+            source,
           });
         }
       }
@@ -188,6 +196,10 @@ function isClientSideSecretName(variable: string): boolean {
   return /^VITE_.*(SECRET|TOKEN|PRIVATE|KEY)/i.test(variable);
 }
 
+function isBuiltInViteEnvUsage(usage: EnvUsage): boolean {
+  return usage.source === "vite" && viteBuiltInEnvVariables.has(usage.variable);
+}
+
 function isCommittedDotenvPath(path: string): boolean {
   const name = basename(path);
   return committedDotenvFiles.has(name) && !allowedEnvExamples.has(name);
@@ -195,8 +207,9 @@ function isCommittedDotenvPath(path: string): boolean {
 
 export async function runEnvScanner(context: ScannerContext): Promise<Finding[]> {
   const findings: Finding[] = [];
-  const documentedVariables = await readEnvExampleVariables(context);
-  const exampleFilesChecked = context.index.envExamples;
+  const shouldCheckMissingExamples = context.config.compliance.env.requireExampleForUsedVars;
+  const exampleFilesChecked = shouldCheckMissingExamples ? getReadableEnvExampleFiles(context) : [];
+  const documentedVariables = shouldCheckMissingExamples ? await readEnvExampleVariables(context, exampleFilesChecked) : new Set<string>();
 
   for (const file of context.index.files) {
     if (isCommittedDotenvPath(file.path)) {
@@ -219,7 +232,7 @@ export async function runEnvScanner(context: ScannerContext): Promise<Finding[]>
   for (const file of context.index.files.filter(isSourceFile)) {
     const contents = await readText(context.root, file.path);
     for (const usage of extractEnvUsages(file.path, contents)) {
-      if (!documentedVariables.has(usage.variable)) {
+      if (shouldCheckMissingExamples && !isBuiltInViteEnvUsage(usage) && !documentedVariables.has(usage.variable)) {
         findings.push(
           createFinding({
             ruleId: "env/used-var-missing-from-example",
